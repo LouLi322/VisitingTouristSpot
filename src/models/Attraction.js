@@ -8,6 +8,11 @@ const attractionSchema = new mongoose.Schema(
       trim: true,
       maxlength: [60, "Title cannot exceed 60 characters"],
     },
+    registrant: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      required: [true, "Registrant is required"],
+    },
     notes: {
       type: String,
       default: "",
@@ -42,12 +47,22 @@ const attractionSchema = new mongoose.Schema(
         "Please provide a valid hex color code",
       ],
     },
-    externalPlaceId: {
-      type: String,
-      default: null,
-    },
+    // externalPlaceId: {
+    //   type: String,
+    //   default: null,
+    // },
   },
-  { timestamps: true },
+  {
+    timestamps: true,
+    // toJSON: {
+    //   virtuals: true,
+    //   transform: (_doc, ret) => {
+    //     ret.id = ret._id ? ret._id.toString() : ret.id;
+    //     delete ret.__v;
+    //     return ret;
+    //   },
+    // },
+  },
 );
 
 const Attraction = mongoose.model("Attraction", attractionSchema);

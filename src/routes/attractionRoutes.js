@@ -3,6 +3,7 @@ import {
   postNearbySpots,
   searchSpots,
   getAttractions,
+  createAttraction,
   updateAttraction,
   deleteAttraction,
 } from "../controllers/attractionController.js";
@@ -14,6 +15,8 @@ const attractionRouter = express.Router();
 attractionRouter.get("/", getAttractions);
 attractionRouter.post("/nearby", postNearbySpots);
 attractionRouter.post("/search", searchSpots);
+
 //!Private routes
+attractionRouter.post("/", verifyJWT, createAttraction);
 
 export default attractionRouter;

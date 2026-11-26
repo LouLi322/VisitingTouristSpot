@@ -118,7 +118,7 @@ const searchSpots = async (req, res) => {
 // Desc: Get all attractions
 // Route GET /api/attractions
 // Access Public
-const getAttractions = async (req, res) => {
+const getAttractions = async (_req, res) => {
   const docs = await Attraction.find({}).sort({ createdAt: -1 }).lean();
   const attractions = docs.map((doc) => ({
     ...doc,
@@ -131,10 +131,37 @@ const getAttractions = async (req, res) => {
     );
 };
 
-// ?Desc: Add a new attraction with tags
-// ?Route POST /api/attractions
-// ?Access Private
-const postNewAttraction = async (req, res) => {};
+// Desc: Add a new attraction
+// Route POST /api/attractions
+// Access Private
+const createAttraction = async (req, res) => {
+  const { title, notes, lat, lng, category, color } = req.body;
+  if (!title || !title.trim()) {
+    throw new ApiError(400, "Title is required");
+  }
+  if (lat === undefined || lat === null || lng === undefined || lng === null) {
+    throw new ApiError(400, "Latitude and Longitude are required.");
+  }
+  const parsedLat = Number(lat);
+  const parsedLng = Number(lng);
+  if (Number.isNaN(parsedLat) || Number.isNaN(parsedLng)) {
+    throw new ApiError(400, "Latitude and Longitude must be valid numbers.");
+  }
+  const attraction = await Attraction.create({
+    title: title.trim() || "自訂圖釘",
+    registrant: req.user._id,
+    notes: notes || "",
+    lat: parsedLat,
+    lng: parsedLng,
+    category: category || "custom",
+    color: color || "#3b82f6",
+  });
+  return res
+    .status(201)
+    .json(
+      new ApiResponse(201, { attraction }, "Attraction created successfully"),
+    );
+};
 
 // !Desc: Update a attraction details
 // !Route PATCH /api/attractions/:attractionID
@@ -150,6 +177,7 @@ export {
   postNearbySpots,
   searchSpots,
   getAttractions,
+  createAttraction,
   updateAttraction,
   deleteAttraction,
 };
