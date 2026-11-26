@@ -164,9 +164,46 @@ const createAttraction = async (req, res) => {
 };
 
 // !Desc: Update a attraction details
-// !Route PATCH /api/attractions/:attractionID
+// !Route PATCH /api/attractions/:attractionId
 // !Access Private
-const updateAttraction = async (req, res) => {};
+const updateAttraction = async (req, res) => {
+  const { attractionId } = req.params;
+  const { title, notes, category, color } = req.body;
+  if (!title || !title.trim()) {
+    throw new ApiError(400, "Title is required");
+  }
+  const attraction = await Attraction.findOne({
+    _id: attractionId,
+    registrant: req.user._id,
+  });
+  if (!attraction) {
+    throw new ApiError(
+      400,
+      "Attraction not found or you don't have permission",
+    );
+  }
+  const updateAttraction = await Attraction.findByIdAndUpdate(
+    attractionId,
+    {
+      $set: {
+        title: title || attraction.title,
+        notes: notes || attraction.notes,
+        category: category || attraction.category,
+        color: color || attraction.color,
+      },
+    },
+    { returnDocument: "after" },
+  ).populate("registrant", "username avatar");
+  return res
+    .status(200)
+    .json(
+      new ApiResponse(
+        200,
+        { updateAttraction },
+        "Attraction updated successfully",
+      ),
+    );
+};
 
 // !Desc: Delete a attraction
 // !Route DELETE /api/attractions/:attractionID
