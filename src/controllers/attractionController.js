@@ -135,15 +135,20 @@ const getAttractions = async (_req, res) => {
 // Route POST /api/attractions
 // Access Private
 const createAttraction = async (req, res) => {
-  const { title, notes, lat, lng, category, color } = req.body;
+  const { title, notes, latitude, longitude, category, color } = req.body;
   if (!title || !title.trim()) {
     throw new ApiError(400, "Title is required");
   }
-  if (lat === undefined || lat === null || lng === undefined || lng === null) {
+  if (
+    latitude === undefined ||
+    latitude === null ||
+    longitude === undefined ||
+    longitude === null
+  ) {
     throw new ApiError(400, "Latitude and Longitude are required.");
   }
-  const parsedLat = Number(lat);
-  const parsedLng = Number(lng);
+  const parsedLat = Number(latitude);
+  const parsedLng = Number(longitude);
   if (Number.isNaN(parsedLat) || Number.isNaN(parsedLng)) {
     throw new ApiError(400, "Latitude and Longitude must be valid numbers.");
   }
@@ -163,9 +168,9 @@ const createAttraction = async (req, res) => {
     );
 };
 
-// !Desc: Update a attraction details
-// !Route PATCH /api/attractions/:attractionId
-// !Access Private
+// Desc: Update a attraction details
+// Route PATCH /api/attractions/:attractionId
+// Access Private
 const updateAttraction = async (req, res) => {
   const { attractionId } = req.params;
   const { title, notes, category, color } = req.body;
