@@ -6,21 +6,19 @@ const itinerarySchema = new mongoose.Schema(
       type: String,
       required: [true, "Itinerary is required"],
       trim: true,
+      maxlength: [60, "Title cannot exceed 60 characters"],
     },
-    owner: [
-      {
-        type: mongoose.Schema.Types.ObjectId,
-        ref: "User",
-      },
-    ],
-    releasedDate: {
-      type: Date,
-      default: Date.now(),
+    owner: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      required: [true, "Owner is required"],
     },
     description: {
       type: String,
       trim: true,
+      maxlength: [500, "Description cannot exceed 500 characters"],
     },
+    //?
     attractions: [
       {
         type: mongoose.Schema.Types.ObjectId,

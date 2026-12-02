@@ -7,8 +7,8 @@ import {
   removeSpotFromItinerary,
   updateItinerary,
   deleteItinerary,
-} from "../controllers/itineraryController";
-import verifyJWT from "../middlewares/auth";
+} from "../controllers/itineraryController.js";
+import verifyJWT from "../middlewares/auth.js";
 
 const itineraryRouter = express.Router();
 

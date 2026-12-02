@@ -1,12 +1,28 @@
-import appConfig from "../config/appConfig";
-import Itinerary from "../models/Itinerary";
-import ApiError from "../utils/ApiError";
-import ApiResponse from "../utils/ApiResponse";
+import appConfig from "../config/appConfig.js";
+import Itinerary from "../models/Itinerary.js";
+import ApiError from "../utils/ApiError.js";
+import ApiResponse from "../utils/ApiResponse.js";
 
-// !Desc: Create a new itinerary
-// !route: POST /api/v1/itineraries
-// !Access: Private
-const createItinerary = async (req, res) => {};
+// Desc: Create a new itinerary
+// route: POST /api/v1/itineraries
+// Access: Private
+const createItinerary = async (req, res) => {
+  const { title, description, isPublic = true } = req.body;
+  if (!title || !title.trim()) {
+    throw new ApiError(400, "Itinerary title is required");
+  }
+  const itinerary = await Itinerary.create({
+    title,
+    description: description || "",
+    owner: req.user._id,
+    isPublic: Boolean(isPublic) || true,
+  });
+  return res
+    .status(201)
+    .json(
+      new ApiResponse(201, { itinerary }, "Itinerary created successfully"),
+    );
+};
 
 // ?Desc: Add a spot(place/attraction) to a itinerary
 // ?route: POST /api/v1/itineraries/:itineraryId/add/:spotId ?
