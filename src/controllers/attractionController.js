@@ -1,6 +1,5 @@
 import appConfig from "../config/appConfig.js";
 import Attraction from "../models/Attraction.js";
-import User from "../models/User.js";
 import ApiError from "../utils/ApiError.js";
 import ApiResponse from "../utils/ApiResponse.js";
 
@@ -70,7 +69,7 @@ const searchSpots = async (req, res) => {
   const apiKey = appConfig.mapsApiKey;
   const { textQuery, locationBias, pageSize = 15 } = req.body;
   if (!textQuery || typeof textQuery !== "string") {
-    throw new ApiError(400, "the textQuery is required");
+    throw new ApiError(400, "The textQuery is required");
   }
   const payload = {
     textQuery,
@@ -210,10 +209,29 @@ const updateAttraction = async (req, res) => {
     );
 };
 
-// !Desc: Delete a attraction
-// !Route DELETE /api/attractions/:attractionID
-// !Access Private
-const deleteAttraction = async (req, res) => {};
+// Desc: Delete a attraction
+// Route DELETE /api/attractions/:attractionId
+// Access Private
+const deleteAttraction = async (req, res) => {
+  const { attractionId } = req.params;
+  if (!attractionId) {
+    throw new ApiError(400, "Attraction is required");
+  }
+  const attraction = await Attraction.findOne({
+    _id: attractionId,
+    registrant: req.user._id,
+  });
+  if (!attraction) {
+    throw new ApiError(
+      400,
+      "Attraction not found or you don't have permission",
+    );
+  }
+  await Attraction.findByIdAndDelete(attractionId);
+  return res
+    .status(200)
+    .json(new ApiResponse(200, {}, "Attraction delete successfully"));
+};
 
 export {
   postNearbySpots,

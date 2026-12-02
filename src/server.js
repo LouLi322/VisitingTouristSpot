@@ -7,7 +7,7 @@ import { errorHandler, notFound } from "./middlewares/errorHandler.js";
 
 import userRouter from "./routes/userRoutes.js";
 import attractionRouter from "./routes/attractionRoutes.js";
-
+import itineraryRouter from "./routes/itineraryRoutes.js";
 import path from "path";
 import { fileURLToPath } from "url";
 
@@ -22,6 +22,7 @@ app.use(express.json());
 
 app.use("/api/users", userRouter);
 app.use("/api/attractions", attractionRouter);
+app.use("/api/itineraries", itineraryRouter);
 
 app.use(notFound);
 app.use(errorHandler);

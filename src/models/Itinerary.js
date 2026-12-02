@@ -27,6 +27,10 @@ const itinerarySchema = new mongoose.Schema(
         ref: "Attraction",
       },
     ],
+    isPublic: {
+      type: Boolean,
+      default: true,
+    },
   },
   { timestamps: true },
 );
