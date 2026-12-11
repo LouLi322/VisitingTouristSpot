@@ -2,11 +2,11 @@ import mongoose from "mongoose";
 
 const attractionSchema = new mongoose.Schema(
   {
-    title: {
+    name: {
       type: String,
-      required: [true, "Attraction title is required"],
+      required: [true, "Attraction name is required"],
       trim: true,
-      maxlength: [60, "Title cannot exceed 60 characters"],
+      maxlength: [60, "Name cannot exceed 60 characters"],
     },
     registrant: {
       type: mongoose.Schema.Types.ObjectId,
@@ -47,10 +47,10 @@ const attractionSchema = new mongoose.Schema(
         "Please provide a valid hex color code",
       ],
     },
-    // externalPlaceId: {
-    //   type: String,
-    //   default: null,
-    // },
+    externalId: {
+      type: String,
+      default: null,
+    },
   },
   {
     timestamps: true,

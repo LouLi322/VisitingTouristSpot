@@ -25,9 +25,11 @@ const createItinerary = async (req, res) => {
 };
 
 // ?Desc: Add a spot(place/attraction) to a itinerary
-// ?route: POST /api/v1/itineraries/:itineraryId/add/:spotId ?
+// ?route: POST /api/v1/itineraries/:itineraryId/add/:dataId 
 // ?Access: Private
-const addSpotToItinerary = async (req, res) => {};
+const addSpotToItinerary = async (req, res) => {
+  
+};
 
 // !Desc: Get user's itineraries with spots info
 // !route: GET /api/v1/itineraries/user/:userId

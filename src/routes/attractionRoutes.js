@@ -1,7 +1,8 @@
 import express from "express";
 import {
-  postNearbySpots,
-  searchSpots,
+  postNearbyPlaces,
+  searchPlaces,
+  getSpotByDataId,
   getAttractions,
   createAttraction,
   updateAttraction,
@@ -13,8 +14,9 @@ const attractionRouter = express.Router();
 
 //!Public routes
 attractionRouter.get("/", getAttractions);
-attractionRouter.post("/nearby", postNearbySpots);
-attractionRouter.post("/search", searchSpots);
+attractionRouter.get("/:dataId", getSpotByDataId);
+attractionRouter.post("/nearby", postNearbyPlaces);
+attractionRouter.post("/search", searchPlaces);
 
 //!Private routes
 attractionRouter.post("/", verifyJWT, createAttraction);

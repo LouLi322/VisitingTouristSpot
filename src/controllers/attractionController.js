@@ -3,10 +3,44 @@ import Attraction from "../models/Attraction.js";
 import ApiError from "../utils/ApiError.js";
 import ApiResponse from "../utils/ApiResponse.js";
 
-// Desc: Post nearby spots(place/attraction) with filtering
+function normalizeAttraction(doc) {
+  return {
+    id: String(doc._id),
+    source: "Attractions",
+    name: doc.name,
+    location: {
+      latitude: doc.lat,
+      longitude: doc.lng,
+    },
+    registrant: doc.registrant,
+    notes: doc.notes,
+    category: doc.category,
+  };
+}
+
+function normalizeGooglePlace(data, dataId) {
+  return {
+    id: dataId,
+    source: "google_places",
+    name: data.displayName?.text ?? data.name,
+    location: data.location ?? null,
+    address: data.formattedAddress ?? null,
+    rating,
+    userRatingCount,
+    primaryType,
+    regularOpeningHours,
+    internationalPhoneNumber,
+    websiteUri,
+    photos,
+    reviews,
+    editorialSummary,
+  };
+}
+
+// Desc: Post nearby places with filtering
 // Route Post /api/attractions/nearby
 // Access Public
-const postNearbySpots = async (req, res) => {
+const postNearbyPlaces = async (req, res) => {
   const apiKey = appConfig.mapsApiKey;
   const {
     latitude,
@@ -62,10 +96,10 @@ const postNearbySpots = async (req, res) => {
     );
 };
 
-// Desc: Post searching spots(place/attraction) with filtering, radius and sorting
+// Desc: Post searching places with filtering, radius and sorting
 // Route POST /api/attractions/search?textquery=cafe&pagesize=15
 // Access Public
-const searchSpots = async (req, res) => {
+const searchPlaces = async (req, res) => {
   const apiKey = appConfig.mapsApiKey;
   const { textQuery, locationBias, pageSize = 15 } = req.body;
   if (!textQuery || typeof textQuery !== "string") {
@@ -82,7 +116,7 @@ const searchSpots = async (req, res) => {
           latitude: locationBias.center.latitude,
           longitude: locationBias.center.longitude,
         },
-        radius: locationBias.radius || 3000.0,
+        radius: locationBias.radius ?? 3000,
       },
     };
   }
@@ -114,6 +148,75 @@ const searchSpots = async (req, res) => {
     .json(new ApiResponse(200, { data }, "The searched spots successfully"));
 };
 
+// Desc: Get a spots(place/attraction) detail by ID
+// @route GET api/attractions/:dataId
+// @Access Public
+const getSpotByDataId = async (req, res) => {
+  const { dataId } = req.params;
+  if (!dataId || typeof dataId !== "string") {
+    throw new ApiError(400, "A valid dataId parameter is required");
+  }
+
+  // 1. Check the attraction database first
+  // Guard ObjectId casts if attraction DB uses MongoDB ObjectIds
+  const isValidObjectId = /^[0-9a-fA-F]{24}$/.test(dataId);
+  if (isValidObjectId) {
+    const doc = await Attraction.findById(dataId);
+    return res
+      .status(200)
+      .json(
+        new ApiResponse(
+          200,
+          normalizeAttraction(doc),
+          "Spot loaded from the Attraction DB",
+        ),
+      );
+  }
+  // Optional: also check a custom/external ID field in your DB before calling Google
+  const matchedByExternalId = await Attraction.findOne({ externalId: dataId });
+  if (matchedByExternalId) {
+    return res
+      .status(200)
+      .json(
+        new ApiResponse(
+          200,
+          normalizeAttraction(matchedByExternalId),
+          "Spot loaded from the Attraction DB",
+        ),
+      );
+  }
+
+  // 2.Fallback to Google Places API (Places API v1 Place Details)
+  const apiKey = appConfig.mapsApiKey;
+  const url = `https;//places.googleapis.com/v1/places/${encodeURIComponent(dataId)}`;
+  const response = await fetch(url, {
+    method: "GET",
+    headers: {
+      "X-Goog-Api-Key": apiKey,
+      "X-Goog-FieldMask":
+        "id,displayName,formattedAddress,location,rating,userRatingCount,primaryType,regularOpeningHours,internationalPhoneNumber,websiteUri,photos,reviews,editorialSummary",
+    },
+  });
+  if (response.status === 404) {
+    throw new ApiError(
+      404,
+      "Spot not found in Attraction database or Google Places",
+    );
+  }
+  const googleData = await response.json();
+  if (!response.ok) {
+    const errorBody = await response.text();
+    throw new ApiError(502, `Google Places lookup failed: ${errorBody}`);
+  }
+  return res
+    .status(200)
+    .json(
+      new ApiResponse200(),
+      normalizeGooglePlace(googleData, dataId),
+      "Spot loaded from Google Place",
+    );
+};
+
 // Desc: Get all attractions
 // Route GET /api/attractions
 // Access Public
@@ -134,25 +237,20 @@ const getAttractions = async (_req, res) => {
 // Route POST /api/attractions
 // Access Private
 const createAttraction = async (req, res) => {
-  const { title, notes, latitude, longitude, category, color } = req.body;
-  if (!title || !title.trim()) {
-    throw new ApiError(400, "Title is required");
+  const { name, notes, lat, lng, category, color } = req.body;
+  if (!name || !name.trim()) {
+    throw new ApiError(400, "Name is required");
   }
-  if (
-    latitude === undefined ||
-    latitude === null ||
-    longitude === undefined ||
-    longitude === null
-  ) {
+  if (lat === undefined || lat === null || lng === undefined || lng === null) {
     throw new ApiError(400, "Latitude and Longitude are required.");
   }
-  const parsedLat = Number(latitude);
-  const parsedLng = Number(longitude);
+  const parsedLat = Number(lat);
+  const parsedLng = Number(lng);
   if (Number.isNaN(parsedLat) || Number.isNaN(parsedLng)) {
     throw new ApiError(400, "Latitude and Longitude must be valid numbers.");
   }
   const attraction = await Attraction.create({
-    title: title.trim() || "自訂圖釘",
+    name: name.trim() || "自訂圖釘",
     registrant: req.user._id,
     notes: notes || "",
     lat: parsedLat,
@@ -172,9 +270,9 @@ const createAttraction = async (req, res) => {
 // Access Private
 const updateAttraction = async (req, res) => {
   const { attractionId } = req.params;
-  const { title, notes, category, color } = req.body;
-  if (!title || !title.trim()) {
-    throw new ApiError(400, "Title is required");
+  const { name, notes, category, color } = req.body;
+  if (!name || !name.trim()) {
+    throw new ApiError(400, "Name is required");
   }
   const attraction = await Attraction.findOne({
     _id: attractionId,
@@ -190,7 +288,7 @@ const updateAttraction = async (req, res) => {
     attractionId,
     {
       $set: {
-        title: title || attraction.title,
+        name: name || attraction.name,
         notes: notes || attraction.notes,
         category: category || attraction.category,
         color: color || attraction.color,
@@ -234,8 +332,9 @@ const deleteAttraction = async (req, res) => {
 };
 
 export {
-  postNearbySpots,
-  searchSpots,
+  postNearbyPlaces,
+  searchPlaces,
+  getSpotByDataId,
   getAttractions,
   createAttraction,
   updateAttraction,
