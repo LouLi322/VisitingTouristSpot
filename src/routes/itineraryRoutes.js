@@ -13,5 +13,10 @@ import verifyJWT from "../middlewares/auth.js";
 const itineraryRouter = express.Router();
 
 itineraryRouter.post("/", verifyJWT, createItinerary);
+itineraryRouter.post(
+  "/:itineraryId/add/:dataId",
+  verifyJWT,
+  addSpotToItinerary,
+);
 
 export default itineraryRouter;

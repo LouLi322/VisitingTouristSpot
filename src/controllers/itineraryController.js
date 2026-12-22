@@ -1,7 +1,18 @@
 import appConfig from "../config/appConfig.js";
+import Attraction from "../models/Attraction.js";
 import Itinerary from "../models/Itinerary.js";
 import ApiError from "../utils/ApiError.js";
 import ApiResponse from "../utils/ApiResponse.js";
+
+const getNextOrder = (spots = []) => {
+  if (!spots.length) return 10;
+  const maxOrder = spots.reduce(
+    (max, item) =>
+      typeof item.order === "number" && item.order > max ? item.order : max,
+    0,
+  );
+  return maxOrder + 10;
+};
 
 // Desc: Create a new itinerary
 // route: POST /api/v1/itineraries
@@ -24,11 +35,70 @@ const createItinerary = async (req, res) => {
     );
 };
 
-// ?Desc: Add a spot(place/attraction) to a itinerary
-// ?route: POST /api/v1/itineraries/:itineraryId/add/:dataId 
-// ?Access: Private
+// Desc: Add a spot(place/attraction) to a itinerary
+// route: POST /api/v1/itineraries/:itineraryId/add/:dataId
+// Access: Private
 const addSpotToItinerary = async (req, res) => {
-  
+  const { itineraryId, dataId } = req.params;
+
+  if (!itineraryId || !dataId) {
+    throw new ApiError(400, "Itinerary and Spot are required");
+  }
+
+  const itinerary = await Itinerary.findOne({
+    _id: itineraryId,
+    owner: req.user._id,
+  });
+
+  if (!itinerary) {
+    throw new ApiError(404, "Itinerary not found or you don't have permission");
+  }
+
+  const nextOrder = getNextOrder(itinerary.spots);
+  const isValidObjectId = /^[0-9a-fA-F]{24}$/.test(dataId);
+
+  if (isValidObjectId) {
+    const attraction = await Attraction.findById(dataId);
+    if (!attraction) {
+      throw new ApiError(404, "Attraction not found");
+    }
+
+    itinerary.spots.push({
+      sourceType: "attraction",
+      attraction: attraction._id,
+      googlePlaceId: null,
+      order: nextOrder,
+    });
+  } else {
+    const googlePlaceId = dataId.trim();
+    if (!googlePlaceId) {
+      throw new ApiError(400, "Invalid Google Place ID");
+    }
+
+    const { name, address, location } = req.body || {};
+
+    itinerary.spots.push({
+      sourceType: "google_place",
+      attraction: null,
+      googlePlaceId,
+      ...(name || address || location
+        ? {
+            placeSnapshot: {
+              ...(name ? { name } : {}),
+              ...(address ? { address } : {}),
+              ...(location ? { location } : {}),
+            },
+          }
+        : {}),
+      order: nextOrder,
+    });
+  }
+
+  await itinerary.save();
+
+  return res
+    .status(200)
+    .json(new ApiResponse(200, { itinerary }, "Spot added to itinerary"));
 };
 
 // !Desc: Get user's itineraries with spots info
