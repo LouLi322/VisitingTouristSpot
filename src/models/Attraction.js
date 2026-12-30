@@ -31,13 +31,21 @@ const attractionSchema = new mongoose.Schema(
       min: [-180, "Longitude must be between -180 and 180"],
       max: [180, "Longitude must be between -180 and 180"],
     },
-    category: {
+    tags: {
       type: String,
       enum: {
         values: ["custom", "favorite", "attraction", "food", "cafe", "parking"],
-        message: "{VALUE} is not a valid category",
+        message: "{VALUE} is not a valid tag",
       },
       default: "custom",
+    },
+    views: {
+      type: Number,
+      default: 0,
+    },
+    isPublic: {
+      type: Boolean,
+      default: false,
     },
     color: {
       type: String,

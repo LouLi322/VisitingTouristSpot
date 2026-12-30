@@ -1,3 +1,4 @@
+import mongoose from "mongoose";
 import appConfig from "../config/appConfig.js";
 import Attraction from "../models/Attraction.js";
 import ApiError from "../utils/ApiError.js";
@@ -14,7 +15,7 @@ function normalizeAttraction(doc) {
     },
     registrant: doc.registrant,
     notes: doc.notes,
-    category: doc.category,
+    tags: doc.tags,
   };
 }
 
@@ -218,26 +219,81 @@ const getSpotByDataId = async (req, res) => {
 };
 
 // Desc: Get all attractions
-// Route GET /api/attractions
+// Route GET /api/attractions?query=cafe&userId=6b07da1b6d9ca5460d6811f1'&sortBy=views&sortType=desc&page=1&limit=15
 // Access Public
-const getAttractions = async (_req, res) => {
-  const docs = await Attraction.find({}).sort({ createdAt: -1 }).lean();
-  const attractions = docs.map((doc) => ({
-    ...doc,
-    id: doc._id.toString(),
-  }));
-  return res
-    .status(200)
-    .json(
-      new ApiResponse(200, { attractions }, "Attractions fetched successfully"),
-    );
+const getAttractions = async (req, res) => {
+  const { query, userId, sortBy, sortType, page = 1, limit = 15 } = req.query;
+  let pipeline = [];
+  if (userId) {
+    pipeline.push({
+      $match: { registrant: new mongoose.Types.ObjectId(userId) },
+    });
+  }
+  if (query) {
+    pipeline.push({
+      $match: {
+        $or: [
+          { name: { $regex: query, $options: "i" } },
+          { notes: { $regex: query, $options: "i" } },
+          { tags: { $in: [new RegExp(query, "i")] } },
+        ],
+      },
+    });
+  }
+  pipeline.push({ $match: { isPublic: true } });
+  pipeline.push(
+    {
+      $lookup: {
+        from: "users",
+        localField: "registrant",
+        foreignField: "_id",
+        as: "registrant",
+        pipeline: [{ $project: { username: 1, avatar: 1 } }],
+      },
+    },
+    {
+      $addFields: {
+        registrant: { $first: "$registrant" },
+      },
+    },
+  );
+  if (sortBy && sortType) {
+    pipeline.push({ $sort: { [sortBy]: sortType === "asc" ? 1 : -1 } });
+  } else {
+    pipeline.push({ $sort: { createdAt: -1 } });
+  }
+  const totalResults = await Attraction.countDocuments(
+    pipeline.length > 0 ? pipeline[0].$match : {},
+  );
+  pipeline.push(
+    { $skip: (Number(page) - 1) * Number(limit) },
+    { $limit: Number(limit) },
+  );
+  const attractions = await Attraction.aggregate(pipeline);
+  // const docs = await Attraction.find({}).sort({ createdAt: -1 }).lean();
+  // const attractions = docs.map((doc) => ({
+  //   ...doc,
+  //   id: doc._id.toString(),
+  // }));
+  return res.status(200).json(
+    new ApiResponse(
+      200,
+      {
+        attractions,
+        totalResults,
+        currentPage: Number(page),
+        totalPages: Math.ceil(totalResults / Number(limit)),
+      },
+      "Attractions fetched successfully",
+    ),
+  );
 };
 
 // Desc: Add a new attraction
 // Route POST /api/attractions
 // Access Private
 const createAttraction = async (req, res) => {
-  const { name, notes, lat, lng, category, color } = req.body;
+  const { name, notes, lat, lng, tags, color } = req.body;
   if (!name || !name.trim()) {
     throw new ApiError(400, "Name is required");
   }
@@ -255,7 +311,7 @@ const createAttraction = async (req, res) => {
     notes: notes || "",
     lat: parsedLat,
     lng: parsedLng,
-    category: category || "custom",
+    tags: tags || "custom",
     color: color || "#3b82f6",
   });
   return res
@@ -270,7 +326,7 @@ const createAttraction = async (req, res) => {
 // Access Private
 const updateAttraction = async (req, res) => {
   const { attractionId } = req.params;
-  const { name, notes, category, color } = req.body;
+  const { name, notes, tags, color } = req.body;
   if (!name || !name.trim()) {
     throw new ApiError(400, "Name is required");
   }
@@ -290,7 +346,7 @@ const updateAttraction = async (req, res) => {
       $set: {
         name: name || attraction.name,
         notes: notes || attraction.notes,
-        category: category || attraction.category,
+        tags: tags || attraction.tags,
         color: color || attraction.color,
       },
     },
